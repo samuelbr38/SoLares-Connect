@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>SoLares Connect</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --primary: #1a73e8; --accent: #fbbc04;
+      --bg: #0d1117; --surface: #161b22; --surface2: #21262d;
+      --text: #e6edf3; --text-muted: #8b949e; --scan: #00e5ff;
+      --success: #3fb950; --danger: #f85149; --radius: 12px;
+    }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
+    header { width: 100%; background: var(--surface); padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #30363d; }
+    .logo { font-size: 1.3rem; font-weight: 700; color: var(--scan); }
+    .logo span { color: var(--accent); }
+    .mode-badge { font-size: 0.72rem; background: var(--surface2); border: 1px solid #30363d; border-radius: 20px; padding: 4px 10px; color: var(--text-muted); }
+    .screen { display: none; width: 100%; max-width: 480px; padding: 20px; flex-direction: column; gap: 16px; }
+    .screen.active { display: flex; }
+    .welcome { text-align: center; padding: 30px 0 10px; }
+    .welcome h1 { font-size: 2rem; font-weight: 800; color: var(--scan); }
+    .welcome p { color: var(--text-muted); margin-top: 8px; font-size: 0.95rem; line-height: 1.5; }
+    .mode-card { background: var(--surface); border: 2px solid #30363d; border-radius: var(--radius); padding: 22px; cursor: pointer; transition: all 0.2s; text-align: center; }
+    .mode-card:hover { border-color: var(--scan); transform: scale(1.02); }
+    .mode-card .icon { font-size: 2.5rem; margin-bottom: 10px; }
+    .mode-card h2 { font-size: 1.1rem; font-weight: 700; margin-bottom: 6px; }
+    .mode-card p { font-size: 0.82rem; color: var(--text-muted); line-height: 1.4; }
+    .divider { text-align: center; color: var(--text-muted); font-size: 0.85rem; }
+    .output-box { background: var(--surface); border: 1px solid #30363d; border-radius: var(--radius); padding: 14px; min-height: 80px; font-size: 1.15rem; line-height: 1.6; word-break: break-word; }
+    .cursor { display: inline-block; width: 2px; height: 1.2em; background: var(--scan); animation: blink 1s infinite; vertical-align: text-bottom; margin-left: 2px; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+    .output-placeholder { color: var(--text-muted); font-style: italic; font-size: 0.9rem; }
+    .quick-label { font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
+    .quick-phrases { display: flex; gap: 8px; flex-wrap: wrap; }
+    .quick-btn { background: var(--surface2); border: 1px solid #30363d; border-radius: 20px; padding: 6px 14px; font-size: 0.8rem; color: var(--text); cursor: pointer; }
+    .quick-btn:hover { background: var(--primary); border-color: var(--primary); }
+    .keyboard { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    .key { background: var(--surface2); border: 2px solid #30363d; border-radius: 8px; height: 48px; font-size: 1rem; font-weight: 600; color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.1s; user-select: none; }
+    .key.scanning { background: var(--scan); border-color: var(--scan); color: #000; box-shadow: 0 0 12px var(--scan); transform: scale(1.08); }
+    .key.selected { background: var(--success); border-color: var(--success); color: #000; }
+    .key.space { grid-column: span 3; font-size: 0.75rem; }
+    .key.del { grid-column: span 2; background: #2d1b1b; border-color: #5a2929; font-size: 0.8rem; }
+    .controls { display: flex; gap: 8px; }
+    .ctrl-btn { flex: 1; padding: 14px; border-radius: var(--radius); font-size: 0.9rem; font-weight: 700; cursor: pointer; border: none; }
+    .btn-speak { background: var(--primary); color: #fff; }
+    .btn-clear { background: var(--surface2); color: var(--text); border: 1px solid #30363d; }
+    .btn-home { background: var(--surface2); color: var(--text); border: 1px solid #30363d; }
+    .scan-controls { display: flex; align-items: center; justify-content: space-between; background: var(--surface); border: 1px solid #30363d; border-radius: var(--radius); padding: 12px 16px; }
+    .scan-info { font-size: 0.8rem; color: var(--text-muted); }
+    .scan-info strong { color: var(--scan); }
+    .scan-toggle { padding: 8px 16px; border-radius: 20px; font-size: 0.82rem; font-weight: 700; cursor: pointer; border: none; background: var(--scan); color: #000; }
+    .scan-toggle.paused { background: var(--surface2); color: var(--text); border: 1px solid #30363d; }
+    .camera-box { position: relative; border-radius: var(--radius); overflow: hidden; background: #000; aspect-ratio: 4/3; }
+    #video { width: 100%; display: block; transform: scaleX(-1); }
+    .camera-overlay { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding: 12px; background: linear-gradient(transparent 60%, rgba(0,0,0,0.7)); }
+    .camera-status { font-size: 0.82rem; color: #fff; background: rgba(0,0,0,0.6); padding: 4px 12px; border-radius: 20px; }
+    .camera-status.detecting { color: var(--scan); }
+    .speed-row { display: flex; align-items: center; gap: 10px; font-size: 0.8rem; color: var(--text-muted); }
+    .speed-row input { flex: 1; accent-color: var(--scan); }
+    #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--success); color: #000; padding: 10px 22px; border-radius: 20px; font-weight: 700; transition: transform 0.3s; z-index: 999; }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">So<span>Lares</span> Connect</div>
+  <div class="mode-badge" id="modeBadge">Início</div>
+</header>
+
+<!-- TELA INICIAL -->
+<div class="screen active" id="screenHome">
+  <div class="welcome">
+    <h1>SoLares Connect</h1>
+    <p>Comunicação alternativa para pessoas com mobilidade reduzida.<br>Escolha como prefere interagir:</p>
+  </div>
+  <div class="mode-card" onclick="startMode('touch')">
+    <div class="icon">👆</div>
+    <h2>Modo Toque</h2>
+    <p>A varredura percorre as letras automaticamente. Toque em qualquer lugar da tela para selecionar a letra destacada.</p>
+  </div>
+  <div class="divider">— ou —</div>
+  <div class="mode-card" onclick="startMode('camera')">
+    <div class="icon">📷</div>
+    <h2>Modo Câmera</h2>
+    <p>Use a câmera frontal. Bote a língua pra fora ou faça uma piscada longa para selecionar. Sem tocar na tela.</p>
+  </div>
+</div>
+
+<!-- TELA DO APP -->
+<div class="screen" id="screenApp">
+  <div class="output-box">
+    <span class="output-placeholder" id="ph">O texto aparece aqui...</span><span id="out"></span><span class="cursor" id="cur" style="display:none"></span>
+  </div>
+
+  <div class="quick-label">Frases Rápidas</div>
+  <div class="quick-phrases">
+    <button class="quick-btn" onclick="addPhrase('Estou bem')">Estou bem</button>
+    <button class="quick-btn" onclick="addPhrase('Preciso de água')">Preciso de água</button>
+    <button class="quick-btn" onclick="addPhrase('Chame alguém')">Chame alguém</button>
+    <button class="quick-btn" onclick="addPhrase('Sim')">Sim</button>
+    <button class="quick-btn" onclick="addPhrase('Não')">Não</button>
+    <button class="quick-btn" onclick="addPhrase('Obrigado')">Obrigado</button>
+    <button class="quick-btn" onclick="addPhrase('Ajuda')">Ajuda</button>
+    <button class="quick-btn" onclick="addPhrase('Estou com dor')">Estou com dor</button>
+  </div>
+
+  <div class="camera-box" id="cameraBox" style="display:none">
+    <video id="video" autoplay playsinline muted></video>
+    <div class="camera-overlay">
+      <div class="camera-status" id="camStatus">Iniciando câmera...</div>
+    </div>
+  </div>
+
+  <div class="speed-row">
+    <span>⚡ Velocidade</span>
+    <input type="range" min="500" max="3000" step="100" value="1200" oninput="updateSpeed(this.value)">
+    <span id="speedLbl">1.2s</span>
+  </div>
+
+  <div class="keyboard" id="keyboard"></div>
+
+  <div class="scan-controls">
+    <div class="scan-info">Modo: <strong id="modeLbl">—</strong> &nbsp;|&nbsp; <span id="hint"></span></div>
+    <button class="scan-toggle" id="scanBtn" onclick="toggleScan()">⏸ Pausar</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl-btn btn-speak" onclick="speak()">🔊 Falar</button>
+    <button class="ctrl-btn btn-clear" onclick="clearText()">🗑 Limpar</button>
+    <button class="ctrl-btn btn-home" onclick="goHome()">🏠 Início</button>
+  </div>
+</div>
+
+<div id="toast">✓ Selecionado!</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script>
+let txt='', scanIdx=0, scanIv=null, scanSpeed=1200, paused=false;
+let camStream=null, mpCam=null, lastGest=0;
+const COOLDOWN=1500;
+
+const KEYS=['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z',
+            '0','1','2','3','4','5','6','7','8','9','ESPAÇO','⌫ APAGAR'];
+
+function buildKb(){
+  const kb=document.getElementById('keyboard'); kb.innerHTML='';
+  KEYS.forEach(k=>{
+    const d=document.createElement('div'); d.className='key'; d.textContent=k;
+    if(k==='ESPAÇO') d.classList.add('space');
+    if(k==='⌫ APAGAR') d.classList.add('del');
+    kb.appendChild(d);
+  });
+}
+
+const keys=()=>document.querySelectorAll('.key');
+
+function startScan(){
+  stopScan(); scanIdx=0; paused=false;
+  document.getElementById('scanBtn').textContent='⏸ Pausar';
+  document.getElementById('scanBtn').classList.remove('paused');
+  scanIv=setInterval(()=>{
+    if(paused) return;
+    const ks=keys(); ks.forEach(k=>k.classList.remove('scanning'));
+    if(scanIdx>=ks.length) scanIdx=0;
+    ks[scanIdx].classList.add('scanning'); scanIdx++;
+  }, scanSpeed);
+}
+
+function stopScan(){ clearInterval(scanIv); scanIv=null; keys().forEach(k=>k.classList.remove('scanning')); }
+
+function toggleScan(){
+  paused=!paused;
+  const b=document.getElementById('scanBtn');
+  b.textContent=paused?'▶ Retomar':'⏸ Pausar';
+  b.classList.toggle('paused',paused);
+}
+
+function selectCurrent(){
+  const ks=keys(); const idx=scanIdx-1;
+  if(idx<0||idx>=ks.length) return;
+  const k=ks[idx]; const v=k.textContent.trim();
+  if(v==='ESPAÇO') txt+=' ';
+  else if(v==='⌫ APAGAR') txt=txt.slice(0,-1);
+  else txt+=v;
+  updateOut();
+  k.classList.add('selected'); setTimeout(()=>k.classList.remove('selected'),300);
+  toast(); scanIdx=0;
+}
+
+function updateOut(){
+  const p=document.getElementById('ph'), o=document.getElementById('out'), c=document.getElementById('cur');
+  if(txt.length){ p.style.display='none'; c.style.display='inline-block'; o.textContent=txt; }
+  else { p.style.display=''; c.style.display='none'; o.textContent=''; }
+}
+
+function addPhrase(ph){
+  if(txt.length&&!txt.endsWith(' ')) txt+=' ';
+  txt+=ph; updateOut(); toast('✓ Frase adicionada!'); speak();
+}
+
+function speak(){
+  if(!txt.trim()) return;
+  const u=new SpeechSynthesisUtterance(txt.trim()); u.lang='pt-BR'; u.rate=0.9;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+
+function clearText(){ txt=''; updateOut(); }
+
+function updateSpeed(v){
+  scanSpeed=parseInt(v);
+  document.getElementById('speedLbl').textContent=(scanSpeed/1000).toFixed(1)+'s';
+  if(scanIv) startScan();
+}
+
+let toastTm;
+function toast(msg='✓ Letra selecionada!'){
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastTm); toastTm=setTimeout(()=>t.classList.remove('show'),1200);
+}
+
+async function startMode(mode){
+  document.getElementById('screenHome').classList.remove('active');
+  document.getElementById('screenApp').classList.add('active');
+  document.getElementById('modeBadge').textContent=mode==='touch'?'👆 Toque':'📷 Câmera';
+  document.getElementById('modeLbl').textContent=mode==='touch'?'Toque':'Câmera';
+  buildKb();
+  if(mode==='touch'){
+    document.getElementById('cameraBox').style.display='none';
+    document.getElementById('hint').textContent='Toque para selecionar';
+    document.addEventListener('click',onTouch);
+  } else {
+    document.getElementById('cameraBox').style.display='block';
+    document.getElementById('hint').textContent='Língua / Piscada para selecionar';
+    await startCam();
+  }
+  startScan();
+}
+
+function goHome(){
+  stopScan(); stopCam();
+  document.removeEventListener('click',onTouch);
+  document.getElementById('screenApp').classList.remove('active');
+  document.getElementById('screenHome').classList.add('active');
+  document.getElementById('modeBadge').textContent='Início';
+  txt=''; updateOut();
+}
+
+function onTouch(e){
+  const skip=['ctrl-btn','scan-toggle','quick-btn','mode-card'];
+  if(skip.some(c=>e.target.classList.contains(c))) return;
+  if(document.getElementById('screenApp').classList.contains('active')) selectCurrent();
+}
+
+async function startCam(){
+  try{
+    camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});
+    document.getElementById('video').srcObject=camStream;
+    document.getElementById('camStatus').textContent='Câmera ativa — aguardando gesto...';
+    initFM();
+  } catch(e){ document.getElementById('camStatus').textContent='⚠️ Câmera indisponível. Use Modo Toque.'; }
+}
+
+function stopCam(){
+  if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
+  if(mpCam){ try{ mpCam.stop(); }catch(e){} mpCam=null; }
+}
+
+function initFM(){
+  if(typeof FaceMesh==='undefined'){ pixelFallback(); return; }
+  const fm=new FaceMesh({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${f}`});
+  fm.setOptions({maxNumFaces:1,refineLandmarks:true,minDetectionConfidence:0.5,minTrackingConfidence:0.5});
+  fm.onResults(res=>{
+    if(!res.multiFaceLandmarks?.length) return;
+    const lm=res.multiFaceLandmarks[0];
+    const ear=((Math.abs(lm[159].y-lm[145].y))+(Math.abs(lm[386].y-lm[374].y)))/2;
+    blinkH.push(ear); if(blinkH.length>10) blinkH.shift();
+    const avg=blinkH.reduce((a,b)=>a+b,0)/blinkH.length;
+    const blink=ear<0.008&&avg>0.012;
+    const mo=Math.abs(lm[0].y-lm[17].y);
+    const tongue=mo>0.04&&lm[13].y>lm[17].y;
+    tongH.push(tongue?1:0); if(tongH.length>6) tongH.shift();
+    const ts=tongH.reduce((a,b)=>a+b,0);
+    const now=Date.now();
+    if((blink||ts>=4)&&now-lastGest>COOLDOWN){
+      lastGest=now;
+      const st=document.getElementById('camStatus');
+      st.textContent='✓ '+(blink?'Piscada':'Língua')+' detectada!'; st.classList.add('detecting');
+      setTimeout(()=>{ st.textContent='Aguardando gesto...'; st.classList.remove('detecting'); },1000);
+      selectCurrent();
+    }
+  });
+  const v=document.getElementById('video');
+  mpCam=new Camera(v,{onFrame:async()=>await fm.send({image:v}),width:320,height:240});
+  mpCam.start();
+}
+
+let blinkH=[],tongH=[];
+
+function pixelFallback(){
+  const v=document.getElementById('video'), c=document.createElement('canvas');
+  c.width=80; c.height=60; const ctx=c.getContext('2d'); let prev=null;
+  setInterval(()=>{
+    ctx.drawImage(v,0,0,80,60);
+    const d=ctx.getImageData(20,10,40,25).data;
+    let b=0; for(let i=0;i<d.length;i+=4) b+=(d[i]+d[i+1]+d[i+2])/3;
+    b/=d.length/4;
+    if(prev!==null){
+      const now=Date.now();
+      if(Math.abs(b-prev)>18&&now-lastGest>COOLDOWN){
+        lastGest=now;
+        const st=document.getElementById('camStatus');
+        st.textContent='✓ Gesto detectado!';
+        setTimeout(()=>st.textContent='Aguardando gesto...',800);
+        selectCurrent();
+      }
+    }
+    prev=b;
+  },120);
+  document.getElementById('camStatus').textContent='Câmera ativa — pisque lentamente para selecionar';
+}
+</script>
+</body>
+</html>
